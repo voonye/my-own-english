@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#28634c">
+<title>My Own English</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6ef;color:#244e3c;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:600px;margin:auto;padding:22px 18px 110px}
+h1{font-size:27px;margin-bottom:4px}
+h2{font-size:23px}
+p{line-height:1.6}
+small{color:#65776b}
+.card{background:white;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 3px 12px #00000008}
+textarea,select,input{width:100%;font:inherit;padding:13px;border:1px solid #ccd8ce;border-radius:12px;margin:8px 0;background:white;color:#244e3c}
+textarea{min-height:95px;resize:vertical}
+button{font:inherit;border:0;border-radius:12px;background:#28634c;color:white;padding:13px;cursor:pointer;margin:5px 0}
+.full{width:100%}
+.secondary{background:#e3ecdf;color:#28634c}
+.danger{background:#f7e8e8;color:#a33}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:white;padding:10px 5px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #ddd}
+nav button{flex:1;background:white;color:#28634c;font-size:13px}
+nav button.active{background:#e3ecdf}
+.page{display:none}
+.page.active{display:block}
+.english{font-size:21px;font-weight:600;line-height:1.5}
+.center{text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>My Own English</h1>
+<small>Learn English through your own life.</small>
+
+<section id="home" class="page active">
+<h2>今天，你想说什么？</h2>
+<div class="card">
+<label for="zh">我想表达的话</label>
+<textarea id="zh" placeholder="输入你想说的中文"></textarea>
+<button class="full secondary" onclick="translateText()">✨ 请 ChatGPT 帮我翻译</button>
+<label for="en">自然英语口语</label>
+<textarea id="en" placeholder="粘贴或输入正确的英文"></textarea>
+<label for="category">分类</label>
+<select id="category">
+<option>日常生活</option>
+<option>工作会议</option>
+<option>表达感受</option>
+<option>自我对话</option>
+<option>我的梦想</option>
+</select>
+<button class="full secondary" onclick="speak(document.getElementById('en').value)">🔊 听英文发音</button>
+<button class="full" onclick="saveSentence()">收藏句子</button>
+<p id="message" aria-live="polite"></p>
+</div>
+</section>
+
+<section id="library" class="page">
+<h2>我的句子库</h2>
+<input id="search" placeholder="搜索中文或英文" oninput="renderLibrary()">
+<select id="filter" onchange="renderLibrary()">
+<option>全部</option>
+<option>日常生活</option>
+<option>工作会议</option>
+<option>表达感受</option>
+<option>自我对话</option>
+<option>我的梦想</option>
+</select>
+<div id="sentences"></div>
+<button class="full secondary" onclick="exportData()">导出学习记录</button>
+</section>
+
+<section id="review" class="page">
+<h2>开口说英语</h2>
+<div id="reviewCard" class="card center"></div>
+</section>
+
+<section id="progress" class="page">
+<h2>我的成长</h2>
+<div class="card">
+<p>累计收藏句子</p>
+<h1 id="total">0</h1>
+</div>
+<div class="card">
+<p>完成练习次数</p>
+<h1 id="practiced">0</h1>
+</div>
+<div class="card">
+<p class="english">My current abilities don't define my future potential.</p>
+<p>我现在的能力，并不能决定我未来的潜力。</p>
+</div>
+</section>
+</main>
+
+<nav>
+<button class="active" onclick="openPage('home',this)">✏️<br>表达</button>
+<button onclick="openPage('library',this)">📚<br>句子库</button>
+<button onclick="openPage('review',this)">🎯<br>复习</button>
+<button onclick="openPage('progress',this)">🌱<br>成长</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+let data = [];
+let count = 0;
+let current = 0;
+try {
+data = JSON.parse(localStorage.getItem('moe_sentences') || '[]');
+if(!Array.isArray(data)) data=[];
+count = Number(localStorage.getItem('moe_count') || 0);
+} catch(e) {
+data=[];
+}
+function persist(){
+try{
+localStorage.setItem('moe_sentences',JSON.stringify(data));
+localStorage.setItem('moe_count',String(count));
+return true;
+}catch(e){
+alert('无法保存到浏览器，请导出记录备份。');
+return false;
+}
+}
+function openPage(id,btn){
+document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+$(id).classList.add('active');
+document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+renderLibrary();
+renderReview();
+updateProgress();
+window.scrollTo(0,0);
+}
+function translateText(){
+const text=$('zh').value.trim();
+if(!text){alert('请先输入中文');return;}
+const prompt='请把以下内容转换成简单、自然、容易记住的英语口语，只提供英文句子：'+text;
+window.open('https://chatgpt.com/?q='+encodeURIComponent(prompt),'_blank','noopener');
+}
+function saveSentence(){
+const zh=$('zh').value.trim();
+const en=$('en').value.trim();
+if(!zh||!en){
+$('message').textContent='请填写中文和英文。';
+return;
+}
+if(data.some(s=>s.zh===zh&&s.en===en)){
+$('message').textContent='这句话已经收藏了。';
+return;
+}
+data.unshift({zh,en,category:$('category').value});
+const ok=persist();
+$('message').textContent=ok?'✓ 收藏成功！':'本次已添加，但无法永久保存。';
+$('zh').value='';
+$('en').value='';
+current=0;
+updateProgress();
+}
+function speak(text){
+if(!text.trim())return;
+if(!('speechSynthesis' in window)){
+alert('当前浏览器不支持语音播放。');
+return;
+}
+speechSynthesis.cancel();
+const voice=new SpeechSynthesisUtterance(text);
+voice.lang='en-US';
+voice.rate=0.8;
+speechSynthesis.speak(voice);
+}
+function element(tag,text,cls){
+const el=document.createElement(tag);
+el.textContent=text;
+if(cls)el.className=cls;
+return el;
+}
+function makeButton(text,fn,cls){
+const b=element('button',text,cls);
+b.onclick=fn;
+return b;
+}
+function renderLibrary(){
+const root=$('sentences');
+root.replaceChildren();
+const search=$('search').value.toLowerCase();
+const filter=$('filter').value;
+data.forEach((s,i)=>{
+if(filter!=='全部'&&s.category!==filter)return;
+if(!(s.zh+' '+s.en).toLowerCase().includes(search))return;
+const card=element('div','','card');
+card.append(element('small',s.category));
+card.append(element('p',s.zh));
+card.append(element('p',s.en,'english'));
+const row=element('div','','row');
+row.append(makeButton('🔊 听发音',()=>speak(s.en),'secondary'));
+row.append(makeButton('删除',()=>{
+if(confirm('确定删除这句话？')){
+data.splice(i,1);
+current=0;
+persist();
+renderLibrary();
+updateProgress();
+}
+},'danger'));
+card.append(row);
+root.append(card);
+});
+if(!root.children.length)root.append(element('p','暂时没有句子。'));
+}
+function renderReview(){
+const root=$('reviewCard');
+root.replaceChildren();
+if(!data.length){
+root.append(element('p','请先收藏自己的英文句子。'));
+return;
+}
+current=current%data.length;
+const s=data[current];
+root.append(element('small',(current+1)+' / '+data.length));
+root.append(element('h2',s.zh));
+root.append(element('p','先试着自己说出来。'));
+const answer=element('p',s.en,'english');
+answer.hidden=true;
+root.append(answer);
+root.append(makeButton('显示英文答案',()=>{
+answer.hidden=!answer.hidden;
+},'full secondary'));
+root.append(makeButton('🔊 听发音',()=>speak(s.en),'full secondary'));
+const row=element('div','','row');
+row.append(makeButton('还需要练习',()=>next(false),'secondary'));
+row.append(makeButton('我会说了',()=>next(true)));
+root.append(row);
+}
+function next(done){
+if(done){count++;persist();}
+current=(current+1)%data.length;
+renderReview();
+updateProgress();
+}
+function updateProgress(){
+$('total').textContent=data.length;
+$('practiced').textContent=count;
+}
+function exportData(){
+const blob=new Blob([JSON.stringify({sentences:data,practiceCount:count},null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='my-english-backup.json';
+document.body.append(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+renderLibrary();
+renderReview();
+updateProgress();
+</script>
+</body>
+</html>
